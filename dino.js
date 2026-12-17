@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// DINO: EXTINCTION RUN — self-contained canvas game
+// DINO: EXTINCTION RUN — game engine separated from its document and stylesheet
 // All progression and settings persist in localStorage.
 
 const SAVE_KEY = 'dino_extinction_run_v1';
@@ -25,17 +25,8 @@ function persist() {
 
 const old = document.getElementById('dino-extinction-run');
 if (old) old.remove();
-const style = document.createElement('style');
-style.textContent = `
-#dino-extinction-run{position:fixed;inset:0;z-index:2147483000;background:#101820;color:#f4f0df;font:16px system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:manipulation}
-#dino-extinction-run *{box-sizing:border-box}#dino-extinction-run button,#dino-extinction-run select{font:inherit;color:inherit;background:#263746;border:1px solid #526779;border-radius:9px;padding:10px 15px;cursor:pointer}#dino-extinction-run button:hover{background:#385064}#dino-extinction-run button:focus-visible{outline:3px solid #f4c95d;outline-offset:2px}
-#der-shell{width:min(1100px,100vw);padding:clamp(8px,2vw,22px);position:relative}#der-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap}#der-title{font-size:clamp(20px,4vw,32px);font-weight:900;letter-spacing:1px}#der-title span{color:#f4c95d}#der-stats{display:flex;gap:14px;flex-wrap:wrap;font-weight:700;font-variant-numeric:tabular-nums}#der-stats b{color:#f4c95d}
-#der-stage{position:relative;border:2px solid #526779;border-radius:15px;overflow:hidden;background:#c9e5df;box-shadow:0 20px 70px #0008}#der-canvas{display:block;width:100%;height:auto;aspect-ratio:1000/420;touch-action:manipulation}#der-hud{position:absolute;inset:12px 14px auto;display:flex;justify-content:space-between;pointer-events:none;font-weight:800;text-shadow:0 2px 3px #fff9;color:#17252d}#der-hud .right{ text-align:right }#der-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#101820a8;padding:16px}#der-panel{width:min(560px,100%);max-height:100%;overflow:auto;background:#172631f2;border:1px solid #70899a;border-radius:17px;padding:clamp(16px,3vw,28px);text-align:center;box-shadow:0 15px 55px #0008}#der-panel h1{font-size:clamp(27px,5vw,46px);line-height:1.05;margin:0 0 10px}#der-panel p{color:#c8d5d9;line-height:1.5}#der-panel .sub{font-size:13px;color:#a9bdc5}#der-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:18px}#der-panel button.primary{background:#e6b94e;color:#18232a;border:0;font-weight:900}#der-panel button.primary:hover{background:#ffcf65}#der-bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;color:#b7c7cc;font-size:13px}#der-bottom button{padding:6px 10px;font-size:13px}#der-toast{position:absolute;left:50%;bottom:55px;transform:translateX(-50%);background:#172631;border:1px solid #e6b94e;border-radius:10px;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:5}#der-toast.show{opacity:1}.der-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px;margin:15px 0}.der-tile{background:#263746;border:1px solid #526779;border-radius:10px;padding:12px}.der-tile strong{display:block;color:#f4c95d;font-size:20px}.der-row{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:9px 0;border-bottom:1px solid #405461}.der-row label{color:#d5e0e3}.der-row select{max-width:150px}.der-muted{color:#a9bdc5;font-size:13px}.der-ach{display:flex;justify-content:space-between;text-align:left;gap:12px;padding:9px;border-bottom:1px solid #405461}.der-ach small{display:block;color:#a9bdc5}.der-locked{opacity:.45} @media(max-width:600px){#der-stats{gap:8px;font-size:13px}#der-bottom{font-size:11px}#der-hud{font-size:12px}}
-`;
-document.head.appendChild(style);
-const root = document.createElement('div'); root.id = 'dino-extinction-run';
-root.innerHTML = `<div id="der-shell"><div id="der-top"><div id="der-title">DINO <span>EXTINCTION RUN</span></div><div id="der-stats"><span>BEST <b id="der-best">0</b></span><span>COINS <b id="der-coins">0</b></span><span>RUN <b id="der-score">0</b></span></div></div><div id="der-stage"><canvas id="der-canvas" width="1000" height="420" aria-label="Dinosaur running game"></canvas><div id="der-hud"><div id="der-status">READY</div><div class="right" id="der-power"></div></div><div id="der-overlay"></div></div><div id="der-bottom"><span>SPACE / ↑ jump · ↓ slide · P pause · R restart</span><span><button id="der-menu">Menu</button> <button id="der-sound">Sound: On</button></span></div><div id="der-toast"></div></div>`;
-document.body.appendChild(root);
+const root = document.getElementById('dino-extinction-run');
+if (!root) throw new Error('Dino game shell is missing.');
 const $ = id => root.querySelector('#' + id);
 const canvas = $('der-canvas'), ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height, ground = 340;
