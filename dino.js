@@ -23,8 +23,6 @@ function persist() {
   catch (_) { toast('Could not save: browser storage may be full or disabled.'); }
 }
 
-const old = document.getElementById('dino-extinction-run');
-if (old) old.remove();
 const root = document.getElementById('dino-extinction-run');
 if (!root) {
   const frame = document.createElement('iframe');
