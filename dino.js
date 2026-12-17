@@ -26,7 +26,16 @@ function persist() {
 const old = document.getElementById('dino-extinction-run');
 if (old) old.remove();
 const root = document.getElementById('dino-extinction-run');
-if (!root) throw new Error('Dino game shell is missing.');
+if (!root) {
+  const frame = document.createElement('iframe');
+  frame.src = 'https://cdn.jsdelivr.net/gh/AVeryRandomPes/Increm@main/index.html';
+  frame.title = 'Dino: Extinction Run';
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#101820';
+  document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden';
+  document.body.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden';
+  document.body.replaceChildren(frame);
+  return;
+}
 const $ = id => root.querySelector('#' + id);
 const canvas = $('der-canvas'), ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height, ground = 340;
