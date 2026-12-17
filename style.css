@@ -295,3 +295,49 @@
  .der-lore-card{break-inside:avoid;background:#fff!important;border:1px solid #888!important;box-shadow:none!important}
  .der-lore-card:before{display:none}
 }
+
+/* Archive navigation and reading controls */
+.der-atlas-nav{position:sticky;top:0;z-index:9;display:flex;justify-content:flex-end;gap:8px;max-width:1180px;margin:0 auto;padding:8px 0;background:linear-gradient(#111e27 72%,transparent)}
+.der-atlas-nav button{border-radius:999px;background:#203541;border:1px solid #8ca7ae;color:#f4f0df;padding:9px 15px}
+.der-atlas-nav button:hover{background:#385064;border-color:#e6c66d}
+.der-atlas-nav button:active{transform:translateY(1px)}
+.der-atlas-nav button:focus-visible{outline:3px solid #ffe18a;outline-offset:3px}
+.der-atlas-header .der-field-index{margin-top:22px}
+.der-atlas-header .der-field-index span{background:#ffffff08;box-shadow:inset 0 1px #ffffff0b}
+.der-atlas-group>h2{display:flex;align-items:center;gap:12px}
+.der-atlas-group>h2:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#78909b66,transparent)}
+.der-lore-card{box-shadow:0 8px 24px #0003,inset 0 1px #ffffff08}
+.der-lore-card p:last-of-type{margin-bottom:0}
+.der-creature-record .der-lore-index{font-variant-numeric:tabular-nums}
+.der-region-record .der-lore-index{background:#d9ad5510}
+.der-expanded-field-guide .der-lore-card:hover{box-shadow:0 16px 34px #0006,0 0 0 1px #e6c66d22}
+.der-region-atlas .der-lore-card:hover{transform:translateY(-3px)}
+.der-atlas-method{font-size:14px}
+.der-atlas-method:before{content:"RESEARCH STANDARD";display:block;margin-bottom:8px;color:#e6c66d;font-size:10px;font-weight:800;letter-spacing:1.6px}
+.der-atlas-footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.der-atlas-footer span{display:block}
+.der-atlas-footer strong{font-weight:800}
+.der-field-index span{transition:background .15s,border-color .15s}
+.der-section-kicker{display:inline-flex;padding:5px 9px;border:1px solid #e6c66d55;border-radius:999px;background:#e6c66d0b}
+.der-lore-card h3{letter-spacing:.1px}
+.der-lore-card p{max-width:72ch}
+.der-lore-card small{font-style:italic}
+.der-atlas-note{font-size:13px}
+.der-atlas-group{scroll-margin-top:60px}
+.der-world-atlas :target{scroll-margin-top:70px}
+.der-world-atlas ::selection{background:#e6c66d;color:#172631}
+.der-atlas-nav button,.der-atlas-nav a{font:inherit}
+.der-atlas-nav button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:700px){
+ .der-atlas-nav{justify-content:center}
+ .der-atlas-nav button{flex:1}
+ .der-atlas-footer{display:block}
+ .der-atlas-footer span+span{margin-top:8px}
+ .der-atlas-group>h2{align-items:flex-start}
+}
+@media(max-width:420px){
+ .der-atlas-nav{gap:5px}
+ .der-atlas-nav button{padding:8px 10px;font-size:12px}
+ .der-atlas-header .der-field-index span{font-size:10px}
+ .der-lore-index{font-size:9px}
+}
