@@ -53,6 +53,31 @@ const skins = {
 const achievements = [
  ['first_run','First Steps','Play your first run.'],['score_100','Getting Started','Reach 100 points.'],['score_500','Desert Legend','Reach 500 points.'],['score_1000','Extinction?','Reach 1,000 points.'],['coins_25','Pocket Change','Collect 25 coins total.'],['coins_100','Treasure Hunter','Collect 100 coins total.'],['games_10','Persistent','Play 10 games.'],['distance_5000','Long Haul','Travel 5,000 distance.'],['powerup','Powered Up','Collect a power-up.'],['no_hit_500','Untouchable','Reach 500 points without a collision.']
 ];
+
+// Save-data normalization: old, malformed, or partially written saves cannot
+// inject invalid values into menus, timers, or unlock checks.
+function normalizeSave(data) {
+  const clean = { ...DEFAULT_SAVE, ...(data && typeof data === 'object' ? data : {}) };
+  const numeric = ['best','totalGames','totalDistance','totalCoins','gamesPlayed','longestRun'];
+  for (const key of numeric) {
+    const value = Number(clean[key]);
+    clean[key] = Number.isFinite(value) && value >= 0 ? value : 0;
+  }
+  clean.unlockedSkins = Array.isArray(clean.unlockedSkins)
+    ? [...new Set(clean.unlockedSkins.filter(id => Object.prototype.hasOwnProperty.call(skins,id)))]
+    : ['classic'];
+  if (!clean.unlockedSkins.includes('classic')) clean.unlockedSkins.unshift('classic');
+  clean.achievements = Array.isArray(clean.achievements)
+    ? [...new Set(clean.achievements.filter(id => achievements.some(item => item[0] === id)))]
+    : [];
+  if (!Object.prototype.hasOwnProperty.call(skins,clean.selectedSkin) ||
+      !clean.unlockedSkins.includes(clean.selectedSkin)) clean.selectedSkin = 'classic';
+  if (!['easy','normal','hard'].includes(clean.difficulty)) clean.difficulty = 'normal';
+  for (const key of ['sound','music','particles','jumpAssist']) clean[key] = Boolean(clean[key]);
+  return clean;
+}
+save = normalizeSave(save);
+
 function toast(message) { const el=$('der-toast'); el.textContent=message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2100); }
 function sound(freq=440,dur=.07,type='square',vol=.035) { if(muted)return; try { audioCtx ||= new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended')audioCtx.resume(); const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur); }catch(_){} }
 function setSound(v){save.sound=v;muted=!v;persist();$('der-sound').textContent='Sound: '+(v?'On':'Off');if(muted)stopMusic();else if(mode==='playing')startMusic();}
@@ -64,12 +89,12 @@ function updateStats(){ $('der-best').textContent=Math.floor(save.best);$('der-c
 function unlock(id){if(!save.achievements.includes(id)){save.achievements.push(id);persist();const a=achievements.find(x=>x[0]===id);toast('Achievement unlocked: '+(a?a[1]:id));sound(880,.15,'sine');}}
 function checkAchievements(){if(save.totalGames>=1)unlock('first_run');if(score>=100)unlock('score_100');if(score>=500)unlock('score_500');if(score>=1000)unlock('score_1000');if(save.totalCoins>=25)unlock('coins_25');if(save.totalCoins>=100)unlock('coins_100');if(save.totalGames>=10)unlock('games_10');if(save.totalDistance>=5000)unlock('distance_5000');if(score>=500&&runCoins===0)unlock('no_hit_500');}
 function menu(){mode='menu';updateStats();overlay(`<div id="der-panel"><h1>DINO <span style="color:#f4c95d">EXTINCTION RUN</span></h1><p>Run, leap, slide, collect relics, and try not to become a fossil.</p><div class="der-grid"><div class="der-tile"><strong>${Math.floor(save.best)}</strong>Personal best</div><div class="der-tile"><strong>${save.totalCoins}</strong>Lifetime coins</div><div class="der-tile"><strong>${save.totalGames}</strong>Runs completed</div></div><div id="der-actions"><button class="primary" id="der-play">PLAY</button><button id="der-skins">Dinosaurs</button><button id="der-achievements">Achievements</button><button id="der-options">Settings</button><button id="der-statsbtn">Statistics</button></div><p class="sub">Your progress is saved automatically in this browser.</p></div>`);$('der-play').onclick=startGame;$('der-skins').onclick=skinMenu;$('der-achievements').onclick=achievementMenu;$('der-options').onclick=settingsMenu;$('der-statsbtn').onclick=statsMenu;}
-function startGame(){score=0;runCoins=0;distance=0;speed=baseSpeed();obstacles=[];coins=[];powerups=[];particles=[];spawnTimer=55;coinTimer=90;powerTimer=700;shake=0;flash=0;worldTime=0;weather='clear';weatherTimer=1200;weatherDrops=[];player={x:105,y:ground-54,w:48,h:54,vy:0,jumps:0,slide:0,shield:0,magnet:0,boost:0,invuln:0,anim:0,jumpBuffer:0};mode='playing';hideOverlay();sound(540,.08);last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+function startGame(){score=0;runCoins=0;distance=0;speed=baseSpeed();resetRunObjects();spawnTimer=55;coinTimer=90;powerTimer=700;shake=0;flash=0;worldTime=0;weather='clear';weatherTimer=1200;weatherDrops=[];player={x:105,y:ground-54,w:48,h:54,vy:0,jumps:0,slide:0,shield:0,magnet:0,boost:0,invuln:0,anim:0,jumpBuffer:0};mode='playing';hideOverlay();sound(540,.08);startMusic();last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
 let player={x:105,y:ground-54,w:48,h:54,vy:0,jumps:0,slide:0,shield:0,magnet:0,boost:0,invuln:0,anim:0,jumpBuffer:0};
 function baseSpeed(){return save.difficulty==='easy'?5.2:save.difficulty==='hard'?7.8:6.2;}
 function performJump(){if(player.slide>0){player.slide=0;player.h=54;player.y=ground-player.h;}if(player.jumps<2){player.vy=player.jumps===0?-12.8:-10.7;player.jumps++;player.jumpBuffer=0;sound(player.jumps===1?420:590,.075);for(let i=0;i<5;i++)particle(player.x+15,ground-5,'#d8d0b9',1.5);return true;}return false;}
 function jump(){if(mode!=='playing')return;if(!performJump()&&save.jumpAssist)player.jumpBuffer=150;}
-function slide(on){if(mode!=='playing')return;if(on){player.slide=18;player.h=30;player.y=ground-player.h;}else if(player.slide>0){player.slide=0;player.h=54;player.y=ground-player.h;}}
+function slide(on){if(mode!=='playing')return;if(on){player.slide=260;player.h=30;player.y=ground-player.h;}else if(player.slide>0){player.slide=0;player.h=54;player.y=ground-player.h;}}
 function action(e){if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();if(mode==='menu'||mode==='over')startGame();else if(mode==='playing')jump();}else if(e.code==='ArrowDown'||e.code==='KeyS'){e.preventDefault();slide(true);}else if(e.code==='KeyP'||e.code==='Escape'){if(mode==='playing')pause();else if(mode==='paused')resume();}else if(e.code==='KeyR'&&(mode==='playing'||mode==='over'))startGame();}
 window.addEventListener('keydown',action);window.addEventListener('keyup',e=>{if(e.code==='ArrowDown'||e.code==='KeyS')slide(false);});
 canvas.addEventListener('pointerdown',e=>{if(mode==='playing'){const r=canvas.getBoundingClientRect(),y=(e.clientY-r.top)/r.height;if(y>.72)slide(true);else jump();}});canvas.addEventListener('pointerup',()=>slide(false));canvas.addEventListener('pointercancel',()=>slide(false));
@@ -91,8 +116,8 @@ function update(dt){const frame=dt/16.667;worldTime+=dt;score+=frame*(speed/6)*.
  for(const p of powerups)p.x-=speed*frame;
  const hitbox={x:player.x,y:player.y,w:player.w,h:player.h};
  for(const o of obstacles){if(o.type==='ptero')o.y+=Math.sin(worldTime*.006+o.phase)*.55*frame;if(rectHit(hitbox,o)){if(player.shield>0){player.shield=0;o.x=-100;burst(o.x,o.y,'#6ee7ef',18);sound(760,.13,'sine');}else if(player.invuln<=0){gameOver();return;}}}
- for(const c of coins){const dx=(player.x+player.w/2)-c.x,dy=(player.y+player.h/2)-c.y;if(dx*dx+dy*dy<(c.r+25)*(c.r+25)){c.x=-100;runCoins++;save.totalCoins++;persist();sound(760+Math.random()*180,.045,'sine',.02);burst(c.x,c.y,'#f4c95d',4);}}
- for(const p of powerups){const dx=player.x+player.w/2-p.x,dy=player.y+player.h/2-p.y;if(dx*dx+dy*dy<(p.r+27)*(p.r+27)){p.x=-100;if(p.type==='shield')player.shield=7000;if(p.type==='magnet')player.magnet=9000;if(p.type==='boost')player.boost=4500;unlock('powerup');toast(p.type.toUpperCase()+' activated!');sound(650,.18,'triangle');burst(p.x,p.y,'#6ee7ef',16);}}
+ for(const c of coins){const dx=(player.x+player.w/2)-c.x,dy=(player.y+player.h/2)-c.y;if(dx*dx+dy*dy<(c.r+25)*(c.r+25)){const cx=c.x,cy=c.y;c.x=-100;runCoins++;save.totalCoins++;persist();sound(760+Math.random()*180,.045,'sine',.02);burst(cx,cy,'#f4c95d',4);}}
+ for(const p of powerups){const dx=player.x+player.w/2-p.x,dy=player.y+player.h/2-p.y;if(dx*dx+dy*dy<(p.r+27)*(p.r+27)){const px=p.x,py=p.y;p.x=-100;if(p.type==='shield')player.shield=7000;if(p.type==='magnet')player.magnet=9000;if(p.type==='boost')player.boost=4500;unlock('powerup');toast(p.type.toUpperCase()+' activated!');sound(650,.18,'triangle');burst(px,py,'#6ee7ef',16);}}
  obstacles=obstacles.filter(o=>o.x+o.w>-20);coins=coins.filter(c=>c.x>-20);powerups=powerups.filter(p=>p.x>-20);
  for(const p of particles){p.x+=p.vx*frame;p.y+=p.vy*frame;p.vy+=.08*frame;p.life-=frame;}particles=particles.filter(p=>p.life>0);
  if(shake>0)shake*=.86;if(flash>0)flash-=dt;
@@ -123,7 +148,7 @@ function draw(){ctx.save();if(shake>1)ctx.translate((Math.random()-.5)*shake,(Ma
  if(weather==='rain'){ctx.strokeStyle='#d9efff88';ctx.lineWidth=1.5;for(const d of weatherDrops){ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-4,d.y+12);ctx.stroke();}}if(weather==='wind'){ctx.strokeStyle='#ffffff55';for(let i=0;i<8;i++){const x=(i*149-worldTime*.15)%(W+100);ctx.beginPath();ctx.moveTo(x,100+i*22);ctx.lineTo(x+35,100+i*22);ctx.stroke();}}
  if(flash>0){ctx.fillStyle='#ffffff';ctx.globalAlpha=flash/180;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;}ctx.restore();
  $('der-status').textContent=mode==='playing'?'SCORE '+Math.floor(score):mode.toUpperCase();$('der-power').textContent=[player.shield>0?'SHIELD': '',player.magnet>0?'MAGNET':'',player.boost>0?'BOOST':''].filter(Boolean).join(' · ');}
-function loop(now){if(mode!=='playing')return;const dt=Math.min(40,now-last||16.667);last=now;update(dt);draw();if(mode==='playing')raf=requestAnimationFrame(loop);}
+function loop(now){if(mode!=='playing')return;const dt=Math.min(40,now-last||16.667);last=now;recordFrameDuration(dt);update(dt);draw();if(mode==='playing')raf=requestAnimationFrame(loop);}
 function skinMenu(){mode='menu';const tiles=Object.entries(skins).map(([id,s])=>{const unlocked=save.unlockedSkins.includes(id);return `<div class="der-tile ${unlocked?'':'der-locked'}"><strong style="color:${s.body}">● ${s.name}</strong><div class="der-muted">${unlocked?(save.selectedSkin===id?'Selected':'Unlocked'):(s.price+' coins')}</div><button data-skin="${id}" ${!unlocked&&save.totalCoins<s.price?'disabled':''}>${unlocked?(save.selectedSkin===id?'Selected':'Use skin'):'Unlock'}</button></div>`;}).join('');overlay(`<div id="der-panel"><h1>DINOSAURS</h1><p>Pick your runner. Unlock new looks with collected coins.</p><div class="der-grid">${tiles}</div><div id="der-actions"><button id="der-back">Back</button></div></div>`);root.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{const id=b.dataset.skin,s=skins[id];if(save.unlockedSkins.includes(id)){save.selectedSkin=id;toast(s.name+' selected');}else if(save.totalCoins>=s.price){save.totalCoins-=s.price;save.unlockedSkins.push(id);save.selectedSkin=id;toast(s.name+' unlocked!');}else toast('Not enough coins yet.');persist();skinMenu();});$('der-back').onclick=menu;}
 function achievementMenu(){mode='menu';const rows=achievements.map(a=>{const done=save.achievements.includes(a[0]);return `<div class="der-ach ${done?'':'der-locked'}"><div><b>${done?'🏆':'🔒'} ${a[1]}</b><small>${a[2]}</small></div><span>${done?'DONE':'LOCKED'}</span></div>`;}).join('');overlay(`<div id="der-panel"><h1>ACHIEVEMENTS</h1><p>${save.achievements.length} / ${achievements.length} unlocked</p>${rows}<div id="der-actions"><button id="der-back">Back</button></div></div>`);$('der-back').onclick=menu;}
 function settingsMenu(){mode='menu';overlay(`<div id="der-panel"><h1>SETTINGS</h1><div class="der-row"><label for="der-diff">Difficulty</label><select id="der-diff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div><div class="der-row"><label for="der-soundopt">Sound effects</label><input id="der-soundopt" type="checkbox" ${save.sound?'checked':''}></div><div class="der-row"><label for="der-music">Procedural music</label><input id="der-music" type="checkbox" ${save.music?'checked':''}></div><div class="der-row"><label for="der-particles">Particle effects</label><input id="der-particles" type="checkbox" ${save.particles?'checked':''}></div><div class="der-row"><label for="der-assist">Jump assist (more forgiving timing)</label><input id="der-assist" type="checkbox" ${save.jumpAssist?'checked':''}></div><div id="der-actions"><button class="primary" id="der-saveopt">Save settings</button><button id="der-back">Back</button></div><p class="sub">Settings are saved automatically when you press Save.</p></div>`);$('der-diff').value=save.difficulty;$('der-saveopt').onclick=()=>{save.difficulty=$('der-diff').value;save.sound=$('der-soundopt').checked;save.music=$('der-music').checked;save.particles=$('der-particles').checked;save.jumpAssist=$('der-assist').checked;setSound(save.sound);if(save.music&&mode==='playing')startMusic();else stopMusic();persist();toast('Settings saved');menu();};$('der-back').onclick=menu;}
@@ -131,6 +156,39 @@ function statsMenu(){mode='menu';overlay(`<div id="der-panel"><h1>STATISTICS</h1
 $('der-menu').onclick=()=>{if(mode==='playing')pause();else menu();};$('der-sound').onclick=()=>setSound(muted);setSound(save.sound);updateStats();
 // Initial idle scene and menu.
 player={x:105,y:ground-54,w:48,h:54,vy:0,jumps:0,slide:0,shield:0,magnet:0,boost:0,invuln:0,anim:0,jumpBuffer:0};for(let i=0;i<5;i++)clouds.push({x:i*230,y:65+(i%3)*35});draw();menu();
+
+// Runtime diagnostics are intentionally lightweight and never interrupt play.
+const runtimeHealth = { frames:0, slowFrames:0, storageFailures:0, lastFrame:0 };
+function recordFrameDuration(dt) {
+  runtimeHealth.frames++;
+  if (dt > 28) runtimeHealth.slowFrames++;
+  runtimeHealth.lastFrame = dt;
+}
+function safePersist() {
+  try { persist(); return true; }
+  catch (_) { runtimeHealth.storageFailures++; return false; }
+}
+function resetRunObjects() {
+  obstacles.length=0; coins.length=0; powerups.length=0; particles.length=0;
+  weatherDrops.length=0; shake=0; flash=0;
+}
+function describePowerState() {
+  const active=[];
+  if(player.shield>0)active.push('Shield');
+  if(player.magnet>0)active.push('Coin magnet');
+  if(player.boost>0)active.push('Speed boost');
+  return active.length ? active.join(', ') : 'No active power-ups';
+}
+function formatDistance(value) {
+  return Math.max(0,Math.floor(value)).toLocaleString();
+}
+function getRunSummary() {
+  return {
+    score:Math.floor(score), coins:runCoins, distance:formatDistance(distance),
+    best:Math.floor(save.best), powerups:[player.shield,player.magnet,player.boost].filter(v=>v>0).length
+  };
+}
+
 // Keep the page responsive without stretching the game's coordinate system.
 window.addEventListener('resize',()=>{if(mode!=='playing')draw();});
 })();
